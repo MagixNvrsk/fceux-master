@@ -33,9 +33,14 @@ jobs:
             test -d "$RUNNER_TEMP/fceux-source/fceux-master"
             cp -a "$RUNNER_TEMP/fceux-source/fceux-master/." .
             rm -f fceux-master.zip
+
+            # Keep upstream CI definitions, but outside .github/workflows so
+            # the repository token does not need the special workflows permission.
+            mkdir -p upstream-ci/.github/workflows
+            find .github/workflows -maxdepth 1 -type f ! -name build.yml \
+              -exec mv -t upstream-ci/.github/workflows {} +
           fi
 
-          # Keep the extracted source tree in the repository, not only in the runner.
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
