@@ -1,0 +1,87 @@
+name: Build FCEUX
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fceux-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-linux:
+    name: Linux x64 (Qt/SDL)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract source archive into repository
+        shell: bash
+        run: |
+          if [[ -f fceux-master.zip ]]; then
+            mkdir -p "$RUNNER_TEMP/fceux-source"
+            unzip -q fceux-master.zip -d "$RUNNER_TEMP/fceux-source"
+            test -d "$RUNNER_TEMP/fceux-source/fceux-master"
+            cp -a "$RUNNER_TEMP/fceux-source/fceux-master/." .
+            rm -f fceux-master.zip
+          fi
+
+          # Keep the extracted source tree in the repository, not only in the runner.
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Extract FCEUX source archive"
+            git push
+          fi
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes \
+            build-essential cmake ninja-build pkg-config \
+            lua5.1-dev libsdl2-dev libminizip-dev libarchive-dev zlib1g-dev \
+            qtbase5-dev qt5-qmake qttools5-dev qttools5-dev-tools \
+            libqt5opengl5-dev qtmultimedia5-dev qtdeclarative5-dev \
+            libgl-dev libx264-dev libx265-dev \
+            libavcodec-dev libavformat-dev libavutil-dev \
+            libswscale-dev libswresample-dev
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DQT=5 \
+            -DRETRO_ACHIEVEMENTS=ON
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Install into staging directory
+        run: |
+          DESTDIR="$PWD/stage" cmake --install build
+          test -x build/src/fceux
+          test -x stage/usr/bin/fceux
+
+      - name: Package build output
+        run: tar -czf fceux-linux-x64.tar.gz -C stage .
+
+      - name: Upload Linux build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fceux-linux-x64
+          path: |
+            fceux-linux-x64.tar.gz
+            build/src/fceux
+          if-no-files-found: error
+          retention-days: 14
