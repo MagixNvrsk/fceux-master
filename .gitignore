@@ -1,0 +1,61 @@
+# FCEUX — .gitignore для публикации исходников
+# Не тащим артефакты сборки, кэши IDE и временные файлы.
+
+# Build directories (CMake/VS)
+build/
+build-*/
+x64/
+Win32/
+Debug/
+Release/
+RelWithDebInfo/
+MinSizeRel/
+ipch/
+*.opendb
+*.sdf
+*.suo
+*.user
+*.useros
+*.VC.db
+*.VC.opendb
+
+# CMake generated
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+CPackConfig.cmake
+CPackSourceConfig.cmake
+install_manifest.txt
+
+# Qt
+*.qmake.stash
+.qmake.stash
+moc_*.cpp
+ui_*.h
+qrc_*.cpp
+*.moc
+*.rcc
+
+# Python (инструменты)
+tools/__pycache__/
+*.pyc
+*.pyo
+
+# Логи и временные файлы
+*.log
+*.bak
+*.tmp
+*.swp
+*.swo
+*~
+
+# OS
+Thumbs.db
+.DS_Store
+Desktop.ini
+
+# Архивы/пакеты, которые не нужны в исходниках (опционально)
+*.zip
+*.7z
+*.tar
+*.gz

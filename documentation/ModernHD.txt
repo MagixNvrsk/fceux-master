@@ -1,0 +1,17 @@
+Modern HD video scaler
+======================
+
+The "Modern HD (edge-aware)" scaler is selected as SDL.SpecialFilter=10 or
+from the Qt Video Config dialog.
+
+The shared video blitter first applies an edge-aware 2x pixel-art pass. This
+keeps flat NES colours intact and avoids the soft blur of a plain bilinear
+resize. The OpenGL viewer then uses a GLSL 1.20 post-process pass to refine
+the image to the current viewport, including 1080p and 4K window sizes.
+
+OpenGL is recommended for the full high-resolution path. SDL, Vulkan and
+QPainter still receive the shared 2x edge-aware output and continue to use
+their normal viewport scaling.
+
+The filter changes only presentation. CPU, PPU timing, input, save states,
+movies and ROM data remain unchanged.

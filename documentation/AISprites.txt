@@ -1,0 +1,60 @@
+# AI Sprite Enhancement (проект, не сборка)
+
+Цель: для выбранной игры подготавливать оригинальные NES-спрайты, отдавать их
+внешнему/локальному ИИ, получать x4-пак и подменять родные спрайты при игре,
+не меняя PPU-состояние, save states, movies и входы.
+
+Статус: документировано, код не написан; сборка и запуск не проверены
+(в среде отсутствуют cmake/cl.exe/Qt/VS).
+
+## Ключ игры
+- Использовать GameInfo->MD5.data (16 байт, hex), не имя файла.
+- MD5 заполняется в fds.cpp:818 (md5_finish) и в ines.cpp при загрузке.
+- Загрузка пака только при GameInfo && GameInfo->type == GIT_CART и совпадении MD5.
+
+## Каталог пака
+ai-sprites/<md5>/
+  manifest.json
+  sprites/<tileId>.png      # 4x, RGBA 8-bit per channel
+  palettes/<tileId>.pal     # 4 цвета по 3 байта (RGB565 ->888)
+
+## manifest.json (минимум)
+{
+  "version": 1,
+  "nesMapper": 0,
+  "chrBanks": 1,
+  "tileCount": 0,
+  "generatedBy": "external-or-local-ai",
+  "sourceRomSha256": "<hex>"
+}
+
+## tileId
+- Формат: "<bank>:<offset>" в hex, например "0:01A0".
+- bank — номер CHR-банка, offset — смещение тайла внутри банка.
+- Если tileId отсутствует в паке — рендер идёт из CHRptr/VPage без изменений.
+  Это обязательный fallback: отсутствие пака не ломает игру и не трогает PPU.
+
+## Точка подмены (проект, подтверждённые строки)
+- ppu.cpp: цикл выбора спрайтов2336–2358 (SPRAM + i*4, spriteHeight 8/16),
+  цикл пикселей 2268–2311 (oam[4]/oam[5] — паттерн, oam[2] — атрибут/приоритет,
+  oam[6] — индекс спрайта, spritehit2293–2296). Подмена допустима ТОЛЬКО после
+  FCEUPPU_LineUpdate() и до renderspritenow (строка 2234), в отдельном буфере
+  uint32 aiSprBuf[256*256], копирование в localBuf — после формирования кадра.
+- cart.cpp: setchr1r 228–237, setchr2r 239–248, setchr4r 250–260, setchr8r 262–274
+  (привязка CHRptr[r] к VPageR, PPUCHRRAM по битам банка). Не менять CHRptr/CHRsize/
+  CHRmask* — это ломает мапперы и save states.
+- fceu.cpp: GameInfo создаётся в 470, filename/archiveFilename 472–476, PowerNES 532,
+  FCEUI_LoadGame 614–617. MD5 — GameInfo->MD5.data (fds.cpp:818, ines.cpp при загрузке).
+- ConsoleWindow.cpp: guard «GameInfo && GameInfo->type == GIT_CART» — строка 447;
+  openROMFile3437, closeROMCB3595 — точки жизненного цикла для загрузки/выгрузки пака.
+
+## Не-допустимо
+- Не менять CHRptr/CHRsize/CHRmask* напрямую: это ломает мапперы и save states.
+- Не подменять во время записи movie/state: только на этапе рендера кадра.
+- Не привязываться к одному ИИ-сервису: формат пака нейтрален.
+
+## Открытые вопросы (не проверено)
+- Вместимость pixbuf[1048576] для всех NTSC/PAL/overscan при xscale=2.
+- Линковка Qt::OpenGL/OpenGLWidgets для QOpenGLShaderProgram без правок
+  src/CMakeLists.txt.
+- Фактическая компиляция: toolchain отсутствует.

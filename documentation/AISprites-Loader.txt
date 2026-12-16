@@ -1,0 +1,46 @@
+# Загрузчик AI-пака и fallback на родной CHR (проект, не код)
+# Этот файл — спецификация для реализации в FCEUX, не исполняемый скрипт.
+
+## Условия загрузки
+- Только если GameInfo != nullptr && GameInfo->type == GIT_CART
+- MD5 из GameInfo->MD5.data (16 байт, hex) совпадает с именем каталога ai-sprites/<md5>/
+- sourceRomSha256 в manifest.json совпадает с SHA256 загруженного ROM
+- Опция SDL.AISpriteEnhancement == true (CLI: --ai-sprites)
+
+## Где загружать
+- consoleWin_t::openROMFile (после успешной загрузки ROM, строка ~3437)
+- consoleWin_t::closeROMCB (~3595) — выгружать пак, очищать aiSprBuf
+- Не загружать в TAS-режиме (проверка FCEU_IsValidUI(FCEUI_TASEDITOR) при необходимости)
+
+## Структуры (добавить, не менять существующие)
+- std::unordered_map<std::string, std::vector<uint32_t>> aiSpriteCache;
+  ключ — tileId "<bank>:<offset>", значение — 32×32 RGBA (1024 uint32_t)
+- uint32_t aiSprBuf[256*256]; — буфер кадра для подмены, нулевая инициализация
+
+## Fallback (обязателен)
+- Если tileId отсутствует в aiSpriteCache — рендер идёт из CHRptr/VPage без изменений
+- Отсутствие пака не ломает игру, не меняет PPU-состояние, не влияет на save states/movies
+- Никаких записей в SPRAM/SPRBUF/PPU[4] — только чтение CHR и запись в aiSprBuf
+
+## Точка подмены (строки ppu.cpp, подтверждённые чтением)
+- После FCEUPPU_LineUpdate() и до renderspritenow (строка2234)
+- Цикл пикселей 2268–2311: oam[4]/oam[5] — паттерн, oam[2] — атрибут/приоритет, oam[6] — индекс
+- Для каждого спрайта: tileId = bank:offset (из CHR-маппинга, cart.cpp setchr1r 228–237)
+- Если tileId в aiSpriteCache: копировать 32×32 RGBA в aiSprBuf по позиции спрайта
+- Если нет: оригинальный путь (строки2274–2309) без изменений
+
+## Копирование в кадр
+- После формирования строки/кадра: memcpy(localBuf, aiSprBuf, 256*256*4) только для строк с рендером
+- Не трогать XBuf/XDBuf напрямую — только через существующий localBuf/путь ConsoleViewerGL
+- pitch = nes_shm->video.ncol * 4 (sdl-video.cpp:203, 300)
+
+## Ограничения
+- Не менять CHRptr/CHRsize/CHRmask* (cart.cpp:126–141,228–290)
+- Не подменять во время записи movie/state — только на этапе рендера кадра
+- Не привязываться к одному ИИ-сервису: формат пака нейтрален (PNG+pal)
+- Отключаемо: SDL.AISpriteEnhancement (ConsoleVideoConf.cpp) + --ai-sprites (fceuWrapper.cpp)
+
+## Не-допустимо (проверено по коду)
+- Прямая запись в SPRAM/SPRBUF/PPU[4] — ломает эмуляцию и отладчик (debug.cpp:344)
+- Изменение CHR-банков во время кадра — ломает мапперы (setchr1r требует FCEUPPU_LineUpdate)
+- Подмена до FCEUPPU_LineUpdate — гонка с PPU-циклом (ppu.cpp:2234)

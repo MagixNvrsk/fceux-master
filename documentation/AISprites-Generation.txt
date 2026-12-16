@@ -1,0 +1,36 @@
+# Генерация x4-спрайтов (внешний/локальный ИИ)
+# Этот файл — описание процесса, не исполняемый код.
+
+## Вход
+- Каталог ai-sprites/<md5>/, созданный tools/extract_sprites.py
+- manifest.json (version, nesMapper, chrBanks, tileCount, sourceRomSha256)
+- sprites/<tileId>.png — оригинальные тайлы 8×8 (4bpp), placeholder-скрипт пишет минимальный PNG
+- palettes/<tileId>.pal — 4 цвета RGB888
+
+## Шаг 1. Подготовка задания для ИИ
+- Для каждого tileId: отдать PNG 8×8 и .pal (4 цвета).
+- Попросить: «Нарисуй современный 4x (32×32) спрайт, сохрани стиль пиксель-арта,
+  не добавляй фон, сохрани прозрачные пиксели как alpha=0».
+- Формат ответа ИИ: PNG 32×32 RGBA, имя файла = <tileId>.png
+
+## Шаг 2. Сохранение x4-пака
+- Положить ответ ИИ в ai-sprites/<md5>/sprites/<tileId>.png (перезаписать placeholder)
+- Не менять manifest.json (tileCount остаётся прежним)
+- Не трогать palettes/ — палитра уже родная
+
+## Шаг 3. Проверка пака (перед запуском FCEUX)
+- Для каждого tileId в manifest.json: файл существует, размер 32×32, RGBA, alpha не везде255
+- Если tileId отсутствует — рендер идёт из CHRptr/VPage (fallback), игра не ломается
+- sourceRomSha256 в manifest должен совпадать с SHA256 загруженного ROM
+
+## Шаг 4. Подключение в FCEUX (проект, не код)
+- Загрузка пака только при GameInfo && GameInfo->type == GIT_CART && MD5 совпадает
+- Точка подмены: после FCEUPPU_LineUpdate(), до renderspritenow (ppu.cpp ~2234)
+- Писать в отдельный uint32 aiSprBuf[256*256], копировать в localBuf после кадра
+- Не менять SPRAM/SPRBUF/PPU[4]/save states/movies
+- Настройка: SDL.AISpriteEnhancement (bool) + CLI --ai-sprites
+
+## Ограничения
+- Не привязываться к одному ИИ-сервису: формат пака нейтрален (PNG+pal)
+- Не менять CHRptr/CHRsize/CHRmask* — это ломает мапперы и save states
+- Не подменять во время записи movie/state — только на этапе рендера кадра
