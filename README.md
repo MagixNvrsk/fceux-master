@@ -4,7 +4,7 @@ This repository contains the FCEUX source code and a GitHub Actions build workfl
 
 ## Source
 
-The original source archive is extracted into the repository root by the first workflow run. The workflow commits the extracted source tree and removes the uploaded ZIP archive, so the repository becomes directly browsable and buildable.
+The original source archive is a one-time bootstrap input. On the first workflow run, GitHub Actions extracts the complete `fceux-master/` tree into the repository root, commits the extracted source files, and removes `fceux-master.zip`. The upstream directory structure, resources, documentation, and licenses are preserved.
 
 ## Automated build
 
